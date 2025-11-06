@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum TicketStatus {
+  PENDING        // แจ้งปัญหา
+  ACKNOWLEDGED   // รับทราบปัญหา
+  IN_PROGRESS    // กำลังดำเนินการ
+  RESOLVED       // เสร็จสิ้น
+  REJECTED       // ไม่รับแก้ปัญหา
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  fullName  String
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tickets   Ticket[] @relation("Reporter")
+  assignedTickets Ticket[] @relation("Assignee")
+  adminMessages AdminMessage[]
+  notifications Notification[]
+}
+
+model Ticket {
+  id          Int            @id @default(autoincrement())
+  title       String
+  description String
+  imageUrls   String[]       // รูปภาพหลายภาพ (max 5)
+  location    String?        // สถานที่
+  status      TicketStatus   @default(PENDING)
+  isDeleted   Boolean        @default(false)  // Soft delete
+  deletedAt   DateTime?      // วันที่ลบ
+  deletedBy   Int?           // ผู้ลบ (Admin ID)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  
+  reporterId  Int
+  reporter    User           @relation("Reporter", fields: [reporterId], references: [id])
+  
+  assigneeId  Int?
+  assignee    User?          @relation("Assignee", fields: [assigneeId], references: [id])
+  
+  adminMessages AdminMessage[]
+  notifications Notification[]
+}
+
+model AdminMessage {
+  id        Int      @id @default(autoincrement())
+  message   String
+  createdAt DateTime @default(now())
+  
+  ticketId  Int
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  
+  adminId   Int
+  admin     User     @relation(fields: [adminId], references: [id])
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  message   String
+  type      String   // 'NEW_TICKET', 'STATUS_CHANGED', 'ADMIN_MESSAGE', 'ASSIGNED'
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  
+  ticketId  Int?
+  ticket    Ticket?  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
